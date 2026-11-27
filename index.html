@@ -174,6 +174,10 @@
   .manager{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:22px 18px;margin-top:24px}
   .manager p{color:var(--ink) !important;font-size:18px !important}
   .manager .see{margin-top:14px;font-weight:700}
+  .tips{list-style:none;text-align:left;margin:12px 0 4px;padding:0}
+  .tips li{font-size:17px;padding:8px 0 8px 26px;position:relative;border-bottom:1px dashed var(--line)}
+  .tips li:last-child{border-bottom:none}
+  .tips li::before{content:"✔";position:absolute;left:4px;color:var(--main);font-weight:900}
   .call{
     display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
     margin-top:16px;background:var(--main);color:#fff;text-decoration:none;
@@ -400,9 +404,14 @@
     <a class="call sms" id="smsBtn" href="#">📩 점장님께 문자로 보내기<span>내용은 자동으로 적혀 있어요</span></a>
   </div>
   <div class="manager">
-    <p>확인 감사합니다 😃<br>저는 예약 담당자라, 현장에서는 <b>점장님</b>께 연락 주시면 더 빠르게 답변 받으실 수 있어요.</p>
-    <a class="call" href="tel:01026737955">📞 점장님께 전화하기<span>010-2673-7955</span></a>
-    <p class="see">당진에서 뵙겠습니다 🙋‍♀️</p>
+    <p><b>🐾 오시는 날 참고해 주세요</b></p>
+    <ul class="tips">
+      <li>입실은 <b>오후 1시 30분</b>부터예요</li>
+      <li>안전을 위해 <b>외부 숯불·장작</b>은 가져오실 수 없어요</li>
+      <li>추가 서비스는 <b>현장에서 카드·현금</b>으로 결제해 주세요</li>
+    </ul>
+    <a class="call" href="https://www.dogpalace.kr/index.php/information/" target="_blank" rel="noopener">📋 이용 안내 자세히 보기</a>
+    <p class="see">강아지에게는 자유를, 보호자에게는 힐링을!<br>도그팰리스에서 기다릴게요 🐶</p>
   </div>
   <div class="sum" id="sum"></div>
 </main>
