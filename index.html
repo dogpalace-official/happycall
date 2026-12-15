@@ -122,6 +122,15 @@
   .stepper button:disabled{border-color:var(--line);color:var(--line)}
   .stepper .val{min-width:110px;text-align:center;font-size:28px;font-weight:800}
   .note{font-size:16px;color:var(--sub);text-align:center;margin-top:10px}
+  /* 2박 이상: 밤마다 고르기 */
+  .nights:empty{display:none}
+  .night-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 0;border-top:1px dashed var(--line)}
+  .night-row:first-child{border-top:0;padding-top:0}
+  .night-day{font-size:19px;font-weight:800;line-height:1.35;white-space:nowrap}
+  .night-day small{display:block;font-size:15px;font-weight:700;color:var(--accent)}
+  .night-row .stepper{gap:6px;flex:none}
+  .night-row .stepper button{width:48px;height:48px;font-size:26px}
+  .night-row .stepper .val{min-width:60px;font-size:19px}
 
   /* ===== 반려견 카드 ===== */
   .dog{border:2px solid var(--line);border-radius:18px;padding:18px;margin-bottom:14px;background:#fffdfa}
@@ -246,7 +255,7 @@
   <!-- 3. 부가서비스 -->
   <section class="q">
     <div class="q-head"><span class="num">3</span><h2>미리 준비해 드릴까요?</h2></div>
-    <p class="hint">필요하신 만큼 ＋를 눌러주세요<br>여러 날 묵으시면 날짜 수만큼 늘려주셔도 돼요</p>
+    <p class="hint" id="optHint">필요하신 만큼 ＋를 눌러주세요</p>
     <div class="warn">🚫 안전을 위해 <b>외부 숯불·장작은 가져오실 수 없어요</b></div>
 
     <div class="opt">
@@ -257,6 +266,7 @@
         <span class="val"></span>
         <button type="button" class="plus" aria-label="늘리기">＋</button>
       </div>
+      <div class="nights" data-item="bbq"></div>
       <div class="gift" id="gift">
         🍖 평일(월~목)에는 숯불 구매 시 <b>고기세트</b>를 드려요!<br>
         삼겹살+목살 500g, 쌈채소, 고추, 마늘, 허브솔트, 기름장, 쌈장
@@ -271,6 +281,7 @@
         <span class="val"></span>
         <button type="button" class="plus" aria-label="늘리기">＋</button>
       </div>
+      <div class="nights" data-item="bbqSet"></div>
       <div class="gift show">
         ‼️ 신선도를 위해 <b>사전 예약</b>으로만 준비해요.<br>입실 <b>전날까지</b> 꼭 알려주세요!<br>
         <span style="font-weight:500">숯불세트가 들어 있어서 숯불은 따로 고르지 않으셔도 돼요</span>
@@ -285,6 +296,7 @@
         <span class="val"></span>
         <button type="button" class="plus" aria-label="늘리기">＋</button>
       </div>
+      <div class="nights" data-item="wood"></div>
     </div>
   </section>
 
@@ -474,6 +486,9 @@ const BREEDS = ['말티즈','푸들','포메라니안','비숑','시츄','치와
 const CAUTIONS = ['특별히 없어요','짖음이 있어요','다른 강아지를 경계해요','낯선 사람을 경계해요','물 수 있어요','마킹을 해요','분리불안이 있어요','아픈 곳이 있어요'];
 
 const state = { bbq:0, bbqSet:0, arrive:'', wood:0, adults:2, kids:0, infants:0, peopleFee:0 };
+// 2박 이상일 때 밤마다 고른 개수: perNight.bbq['2026-12-19'] = 1
+const perNight = { bbq:{}, bbqSet:{}, wood:{} };
+let nightKey = '';
 const $ = s => document.querySelector(s);
 
 if (!SCRIPT_URL) $('#demo').style.display = 'block';
@@ -675,8 +690,69 @@ function isWeekdayNight(v){
   return true;
 }
 
+/* ----- 2박 이상: 숯불·정식·장작을 밤마다 고르기 ----- */
+const ITEM = {
+  bbq:    { unit:'번', max:5, nights: () => true },
+  bbqSet: { unit:'세트', max:5, nights: d => !isWeekdayNight(d) },   // 정식은 주말 밤만
+  wood:   { unit:'망', max:5, nights: () => true },
+};
+function stayNights(st){ const out = []; for (let i = 0; i < st.nights; i++) out.push(ymd(addDays(st.a, i))); return out; }
+function renderNights(st){
+  const multi = st.ok && st.nights > 1;
+  const key = multi ? st.a + '|' + st.b : '';
+  if (key === nightKey) return;
+  nightKey = key;
+  $('#optHint').innerHTML = multi
+    ? '묵으시는 <b>밤마다</b> 필요한 만큼 ＋를 눌러주세요'
+    : '필요하신 만큼 ＋를 눌러주세요';
+  Object.keys(ITEM).forEach(item => {
+    const box = document.querySelector(`.nights[data-item="${item}"]`);
+    const main = document.querySelector(`.stepper[data-step="${item}"]`);
+    box.innerHTML = '';
+    main.style.display = multi ? 'none' : '';
+    if (!multi) { perNight[item] = {}; steppers[item].set(0); return; }
+    const days = stayNights(st).filter(ITEM[item].nights);
+    // 날짜가 바뀌면 그 기간 밖의 선택은 지우기
+    Object.keys(perNight[item]).forEach(d => { if (days.indexOf(d) === -1) delete perNight[item][d]; });
+    days.forEach(d => {
+      const row = document.createElement('div');
+      row.className = 'night-row';
+      const tag = item === 'bbq' && isWeekdayNight(d) ? '<small>고기세트 드려요</small>' : '';
+      const dd = new Date(d + 'T00:00:00');
+      const label = `${dd.getMonth()+1}/${dd.getDate()}(${'일월화수목금토'[dd.getDay()]}) 밤`;
+      row.innerHTML = `<div class="night-day"><span>${label}</span>${tag}</div>
+        <div class="stepper" data-min="0" data-max="${ITEM[item].max}" data-start="${perNight[item][d] || 0}" data-unit="${ITEM[item].unit}" data-zero="안 써요">
+          <button type="button" class="minus" aria-label="${prettyDate(d)} 줄이기">−</button>
+          <span class="val"></span>
+          <button type="button" class="plus" aria-label="${prettyDate(d)} 늘리기">＋</button>
+        </div>`;
+      box.appendChild(row);
+      setupStepper(row.querySelector('.stepper'), v => {
+        if (v) perNight[item][d] = v; else delete perNight[item][d];
+        const total = Object.values(perNight[item]).reduce((a, b) => a + b, 0);
+        if (state[item] !== total) { state[item] = total; update(); }
+      });
+    });
+    state[item] = Object.values(perNight[item]).reduce((a, b) => a + b, 0);
+  });
+}
+// 시트로 보낼 "날짜별 준비" 글: 한 줄에 하룻밤
+function perNightText(){
+  const st = stayInfo();
+  if (!(st.ok && st.nights > 1)) return '';
+  const DOW = '일월화수목금토';
+  return stayNights(st).map(d => {
+    const parts = [];
+    if (perNight.bbq[d]) parts.push(`숯불 ${perNight.bbq[d]}번`);
+    if (perNight.bbqSet[d]) parts.push(`2인 바베큐 정식 ${perNight.bbqSet[d]}세트`);
+    if (perNight.wood[d]) parts.push(`장작 ${perNight.wood[d]}망`);
+    return `${d}(${DOW[new Date(d + 'T00:00:00').getDay()]}) ${parts.length ? parts.join(', ') : '없음'}`;
+  }).join('\n');
+}
+
 /* ----- 합계·안내 갱신 ----- */
 function update(){
+  renderNights(stayInfo());
   // 기준 2명은 어른부터 채우고, 남는 자리는 아이가 채움 (기준 안의 아이는 무료)
   const extraAdults = Math.max(0, state.adults - BASE_ADULTS);
   const freeKids = Math.min(state.kids, Math.max(0, BASE_ADULTS - state.adults));
@@ -748,6 +824,7 @@ function collect(){
     숯불: state.bbq ? state.bbq + '번' : '없음',
     바베큐정식: state.bbqSet ? state.bbqSet + '세트' : '없음',
     장작: state.wood ? state.wood + '망' : '없음',
+    날짜별준비: perNightText(),
     어른: state.adults + '명',
     아이: state.kids + '명',
     유아: state.infants + '명',
@@ -812,7 +889,7 @@ function showDone(d){
 숙박: ${d.입실일} ~ ${d.퇴실일} (${d.숙박기간})
 반려견:
 ${d.반려견정보}
-숯불: ${d.숯불}  ·  바베큐 정식: ${d.바베큐정식}  ·  장작: ${d.장작}
+숯불: ${d.숯불}  ·  바베큐 정식: ${d.바베큐정식}  ·  장작: ${d.장작}${d.날짜별준비 ? '\n밤마다 준비:\n' + d.날짜별준비.replace(/^\d{4}-/gm, '') : ''}
 인원: 어른 ${d.어른}, 아이 ${d.아이}, 유아 ${d.유아} (추가 요금 ${d.인원추가요금})
 도착: ${d.도착예정}  ·  출발: ${d.출발지역}
 요청사항: ${d.요청사항 || '없음'}
